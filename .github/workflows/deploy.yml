@@ -1,0 +1,50 @@
+name: Deploy Dacha Cafe to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@v5
+      - name: Prepare Pages metadata
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          old = "https://dacha-cafe-nj.maksymlvov.chatgpt.site"
+          new = os.environ["PAGES_URL"].rstrip("/")
+          if not new.startswith("https://") and not new.startswith("http://"):
+              raise SystemExit("Invalid GitHub Pages base URL")
+          for path in Path("dist").glob("*.html"):
+              html = path.read_text(encoding="utf-8")
+              path.write_text(html.replace(old, new), encoding="utf-8")
+          PY
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
