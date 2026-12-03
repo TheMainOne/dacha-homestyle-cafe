@@ -7,12 +7,16 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
+
+env:
+  PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
   deploy:
@@ -53,6 +57,29 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
+      - name: Wait for uploaded artifact to become available
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for attempt in {1..12}; do
+            count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGES_ARTIFACT_NAME" --jq '[.artifacts[] | select(.expired == false)] | length' || true)"
+            if [[ "$count" == "1" ]]; then
+              echo "Pages artifact is available: $PAGES_ARTIFACT_NAME"
+              exit 0
+            fi
+            if [[ "$count" =~ ^[0-9]+$ ]] && (( count > 1 )); then
+              echo "::error::Multiple artifacts found for this attempt"
+              exit 1
+            fi
+            echo "Waiting for artifact metadata (check $attempt/12)"
+            sleep 5
+          done
+          echo "::error::Pages artifact is not visible in GitHub API"
+          exit 1
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
