@@ -71,75 +71,35 @@ function createPriceList(categoryId) {
   return list;
 }
 
-const viewer = document.querySelector('.menu-viewer');
-const cards = Array.from(document.querySelectorAll('.menu-page-card'));
-
-if (typeof viewer?.showModal === 'function') {
-  const title = viewer.querySelector('#viewer-title');
-  const photo = viewer.querySelector('#viewer-image');
-  const canvas = viewer.querySelector('.viewer-canvas');
-  const zoom = viewer.querySelector('.viewer-zoom');
-  const prices = viewer.querySelector('.viewer-prices');
-  const previous = viewer.querySelector('.viewer-prev');
-  const next = viewer.querySelector('.viewer-next');
-  let currentPage = 0;
-  let opener;
-
-  function setZoom(enlarged) {
-    canvas.classList.toggle('is-zoomed', enlarged);
-    canvas.scrollTo(0, 0);
-    zoom.setAttribute('aria-pressed', String(enlarged));
-    zoom.querySelector('span').textContent = enlarged ? 'Fit photo' : 'Zoom in';
+// The disclosure works on its own. The large photograph is also a shortcut back.
+document.querySelectorAll('.menu-photo').forEach(disclosure => {
+  const photo = disclosure.querySelector('.photo-original');
+  const summary = disclosure.querySelector('summary');
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'photo-fold';
+  close.setAttribute('aria-label', summary.querySelector('.photo-close-action').textContent.trim());
+  photo.replaceWith(close);
+  close.append(photo);
+  function foldPhoto() {
+    disclosure.open = false;
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
-
-  function displayPage(index) {
-    currentPage = index;
-    const card = cards[index];
-    const name = card.querySelector('h3').textContent.trim();
-    title.textContent = name;
-    photo.src = card.querySelector('.menu-page-link').href;
-    photo.alt = 'Printed menu page for ' + name;
-    prices.replaceChildren(createPriceList(card.id));
-    previous.disabled = index === 0;
-    next.disabled = index === cards.length - 1;
-    setZoom(false);
-    viewer.scrollTop = 0;
-  }
-
-  cards.forEach((card, index) => {
-    const link = card.querySelector('.menu-page-link');
-    link.setAttribute('aria-haspopup', 'dialog');
-    link.addEventListener('click', (event) => {
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  close.addEventListener('click', foldPhoto);
+  disclosure.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && disclosure.open) {
       event.preventDefault();
-      opener = link;
-      displayPage(index);
-      viewer.showModal();
-      document.documentElement.classList.add('menu-viewer-open');
-    });
+      foldPhoto();
+    }
   });
 
-  zoom.addEventListener('click', () => {
-    const enlarge = !canvas.classList.contains('is-zoomed');
-    setZoom(enlarge);
-    if (enlarge) canvas.focus({ preventScroll: true });
-  });
-  function turnPage(step) {
-    displayPage(currentPage + step);
-    title.focus({ preventScroll: true });
+  const list = disclosure.querySelector('.print-dish-list');
+  if (list) {
+    list.append(createPriceList(disclosure.closest('.menu-page-card').id));
+    list.hidden = false;
   }
-
-  previous.addEventListener('click', () => turnPage(-1));
-  next.addEventListener('click', () => turnPage(1));
-  viewer.querySelector('.viewer-close').addEventListener('click', () => viewer.close());
-  viewer.addEventListener('click', (event) => {
-    if (event.target === viewer) viewer.close();
-  });
-  viewer.addEventListener('close', () => {
-    document.documentElement.classList.remove('menu-viewer-open');
-    opener?.focus({ preventScroll: true });
-  });
-}
+});
 
 const homeMenu = document.querySelector('.home-menu');
 
@@ -153,6 +113,7 @@ if (homeMenu) {
       const selected = i === index;
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
+      if (!selected) panels[i].querySelector('.menu-photo').open = false;
       panels[i].hidden = !selected;
     });
   }
