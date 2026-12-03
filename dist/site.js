@@ -1,3 +1,7 @@
+document.querySelectorAll('[data-copyright-year]').forEach(year => {
+  year.textContent = String(new Date().getFullYear());
+});
+
 const nav = document.querySelector('#main-nav');
 const toggle = document.querySelector('.nav-toggle');
 
